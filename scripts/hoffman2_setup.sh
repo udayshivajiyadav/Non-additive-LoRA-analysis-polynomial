@@ -46,12 +46,18 @@ mkdir -p logs "$(dirname "$VENV")" "$HF_HOME"
 } > "$VENV/activate_h2"
 source "$VENV/activate_h2"
 python -m pip install --quiet --upgrade pip
-# The lock pins torch's CUDA 13 wheels (cuda-bindings 13.x, nvidia-*-cu13), which pip cannot
-# install here. Install the same torch version built for CUDA 12.6 (works on any driver >= 525),
-# then the rest of the lock without the CUDA/torch pins. Override with TORCH_INDEX=... (e.g.
-# https://download.pytorch.org/whl/cu128) if a job prints a CUDA/driver error.
-TORCH_VERSION="${TORCH_VERSION:-2.11.0}"
-TORCH_INDEX="${TORCH_INDEX:-https://download.pytorch.org/whl/cu126}"
+# The lock pins torch 2.11's CUDA 13 wheels, which pip cannot install here. torch 2.6 and later
+# need glibc 2.28; Hoffman2's nodes have glibc 2.17 (CentOS 7), where the newest torch is 2.5.1
+# (transformers 5 is tested on torch 2.4+). So: torch 2.11.0 for CUDA 12.6 where glibc allows it,
+# else torch 2.5.1 for CUDA 12.4 (both run on drivers >= 525). Then the rest of the lock without
+# its CUDA/torch pins. Override with TORCH_VERSION=... TORCH_INDEX=...
+glibc=$(ldd --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+$' || echo 0.0)
+if [[ "$(printf '%s\n2.28\n' "$glibc" | sort -V | head -1)" == "2.28" ]]; then
+  TORCH_VERSION="${TORCH_VERSION:-2.11.0}"; TORCH_INDEX="${TORCH_INDEX:-https://download.pytorch.org/whl/cu126}"
+else
+  TORCH_VERSION="${TORCH_VERSION:-2.5.1}"; TORCH_INDEX="${TORCH_INDEX:-https://download.pytorch.org/whl/cu124}"
+fi
+echo "glibc $glibc: installing torch $TORCH_VERSION from $TORCH_INDEX"
 python -m pip install --quiet "torch==${TORCH_VERSION}" --index-url "$TORCH_INDEX"
 grep -viE '^(cuda-|nvidia-|torch==|triton==)' requirements.lock.txt > "$VENV/requirements.h2.txt"
 python -m pip install --quiet -r "$VENV/requirements.h2.txt" "torch==${TORCH_VERSION}"
