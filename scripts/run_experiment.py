@@ -37,6 +37,11 @@ DEFAULT_MODEL = 'Qwen/Qwen3-4B-Base'  # the paper's backbone; the Real-QA stream
 MOMENT_DEFAULTS = {'moment_beta': 0.95, 'moment_penalty': 0.5, 'moment_floor': 0.05,
                    'moment_normalize': False}
 
+# Polynomial settings (spec: lambda 0.25, fixed). Kept here, like MOMENT_DEFAULTS, so the
+# runner and planner work without torch installed.
+POLY_DEFAULTS = {'poly_lambda': 0.25, 'poly_mode': 'fixed'}
+POLY_MODES = ('fixed', 'relative')
+
 try:
     from scripts.make_subset import build_subset, subset_dir
 except ModuleNotFoundError:  # run as `python scripts/run_experiment.py`
@@ -75,7 +80,12 @@ def parser():
     p.add_argument('--model', default=DEFAULT_MODEL,
                    help='Hugging Face id of the base model (e.g. Qwen/Qwen3-1.7B-Base). '
                         'Non-default models get their own run directory.')
-    p.add_argument('--poly-lambda', type=float, default=0.25)
+    p.add_argument('--poly-lambda', type=float, default=POLY_DEFAULTS['poly_lambda'],
+                   help='polynomial: weight of the elementwise square term (spec: 0.25, fixed)')
+    p.add_argument('--poly-mode', choices=POLY_MODES, default=POLY_DEFAULTS['poly_mode'],
+                   help='polynomial: "fixed" is the spec (W + M + lambda M*M). "relative" (explanatory '
+                        'arm) rescales the square term to lambda times the norm of M, so it is not '
+                        'negligible when the entries of M are small')
     p.add_argument('--group-size', type=int, default=2)
     p.add_argument('--top-k', type=int, default=1)
     p.add_argument('--route-balance', type=float, default=0.0,
@@ -125,6 +135,9 @@ def validate(a, method_flags):
     changed = [k for k, v in MOMENT_DEFAULTS.items() if getattr(a, k, v) != v]
     if changed and a.operator != 'moment':
         raise ValueError(f'{", ".join(changed)} only apply to the moment operator')
+    changed = [k for k, v in POLY_DEFAULTS.items() if getattr(a, k, v) != v]
+    if changed and a.operator != 'polynomial':
+        raise ValueError(f'{", ".join(changed)} only apply to the polynomial operator')
     if a.operator == 'moment':
         if not 0.0 <= getattr(a, 'moment_beta', 0.95) < 1.0:
             raise ValueError('moment-beta must be in [0, 1)')
@@ -146,6 +159,15 @@ def validate(a, method_flags):
         raise ValueError('Official O-LoRA uses custom linear layers and is not compatible with this PEFT bridge')
     if '--merge_lora_osrm' in method_flags and a.operator != 'additive':
         raise ValueError('Sequential OSRM is reserved for unchanged paper baselines')
+
+
+def poly_suffix(a):
+    """'' for the spec's setting (lambda 0.25, fixed), else e.g. '_lam1' or '_lam0.25_rel'."""
+    lam = getattr(a, 'poly_lambda', POLY_DEFAULTS['poly_lambda'])
+    relative = getattr(a, 'poly_mode', 'fixed') == 'relative'
+    if lam == POLY_DEFAULTS['poly_lambda'] and not relative:
+        return ''
+    return f'_lam{lam:g}' + ('_rel' if relative else '')
 
 
 def moment_suffix(a):
@@ -179,6 +201,8 @@ def run_key(a):
             variant += f'_bal{a.route_balance:g}'  # a balanced router never shares a directory with the plain one
     if a.operator == 'moment':  # non-default gate settings never share the spec's directory
         variant += moment_suffix(a)
+    if a.operator == 'polynomial':  # a lambda sweep or relative mode never overwrites the spec's runs
+        variant += poly_suffix(a)
     if a.lr != DEFAULT_LR:
         variant += f'_lr{a.lr:g}'
     return (f'{a.dataset}/{a.method}/{a.operator}/'
@@ -235,7 +259,8 @@ def commands(a, upstream):
         'rank':a.rank,'alpha':alpha,'placement':a.placement,
         'n_tasks':a.n_tasks,'epochs':a.epochs,'seed':a.seed,'lr':a.lr,
         'flags':flags,'target_modules':TARGETS[a.placement],
-        'poly_lambda':a.poly_lambda, 'group_size':a.group_size,'top_k':a.top_k,
+        'poly_lambda':a.poly_lambda, 'poly_mode':getattr(a, 'poly_mode', 'fixed'),
+        'group_size':a.group_size,'top_k':a.top_k,
         **({'route_balance': a.route_balance} if getattr(a, 'route_balance', 0.0) else {}),
         **({k: getattr(a, k, v) for k, v in MOMENT_DEFAULTS.items()}
            if a.operator == 'moment' else {}),
@@ -294,6 +319,7 @@ def main():
     env.update({
         'COMPOSE_LORA_OPERATOR':a.operator,
         'COMPOSE_POLY_LAMBDA':str(a.poly_lambda),
+        'COMPOSE_POLY_MODE':getattr(a, 'poly_mode', 'fixed'),
         'COMPOSE_GROUP_SIZE':str(a.group_size),
         'COMPOSE_TOP_K':str(a.top_k),
         'TOKENIZERS_PARALLELISM':'false',

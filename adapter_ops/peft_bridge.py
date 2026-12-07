@@ -14,7 +14,7 @@ from types import MethodType
 
 from .operators import (
     adapter_delta, orthogonal_delta, orthogonal_forward, polynomial_forward,
-    moment_forward, sparse_forward, update_route_bias, MomentTracker, MOMENT_DEFAULTS, SUPPORTED,
+    moment_forward, sparse_forward, update_route_bias, MomentTracker, MOMENT_DEFAULTS, POLY_MODES, SUPPORTED,
 )
 
 
@@ -49,6 +49,9 @@ def install():
     original_delta = PeftLoraLinear.get_delta_weight
     original_get_peft_model = peft.get_peft_model
     polynomial_lambda = float(os.environ.get("COMPOSE_POLY_LAMBDA", "0.25"))
+    polynomial_mode = os.environ.get("COMPOSE_POLY_MODE", "fixed")
+    if polynomial_mode not in POLY_MODES:
+        raise RuntimeError(f"COMPOSE_POLY_MODE must be one of {POLY_MODES}")
     group_size = int(os.environ.get("COMPOSE_GROUP_SIZE", "2"))
     top_k = int(os.environ.get("COMPOSE_TOP_K", "1"))
     route_balance = float(os.environ.get("COMPOSE_ROUTE_BALANCE", "0"))
@@ -206,7 +209,8 @@ def install():
                 gate = tracker.gates().to(device=A.device, dtype=A.dtype)
                 record_gates(self, adapter, tracker)
             return adapter_delta(W,A,B,scale,op,moment_gate=gate)
-        return adapter_delta(W,A,B,scale,op,polynomial_lambda=polynomial_lambda)
+        return adapter_delta(W,A,B,scale,op,polynomial_lambda=polynomial_lambda,
+                             polynomial_mode=polynomial_mode)
 
     def custom_forward(self, x, *args, **kwargs):
         if self.disable_adapters or self.merged:
@@ -264,7 +268,8 @@ def install():
                         tracker.last_key = key
                 residual = moment_forward(x_drop, A, B, tracker.gates().to(A.dtype), scale)
             elif op == "polynomial":
-                residual = polynomial_forward(x_drop, A, B, scale, polynomial_lambda)
+                residual = polynomial_forward(x_drop, A, B, scale, polynomial_lambda,
+                                              polynomial_mode)
             else:  # hadamard, norm_preserving: dense update, recomputed in backward
                 W = self.get_base_layer().weight
                 residual = recompute(

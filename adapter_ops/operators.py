@@ -13,8 +13,12 @@ SUPPORTED = (
 )
 
 
+POLY_MODES = ("fixed", "relative")
+
+
 def adapter_delta(base: torch.Tensor, A: torch.Tensor, B: torch.Tensor,
                   scale: float, operator: str, *, polynomial_lambda: float = 0.25,
+                  polynomial_mode: str = "fixed",
                   moment_gate: torch.Tensor | None = None) -> torch.Tensor:
     """Dense deltas for weight-space operators; do not use for sparse routing."""
     if operator not in SUPPORTED:
@@ -26,7 +30,17 @@ def adapter_delta(base: torch.Tensor, A: torch.Tensor, B: torch.Tensor,
         return scale * base * raw
     if operator == "polynomial":
         m = scale * raw
-        return m + polynomial_lambda * m.square()
+        sq = m.square()
+        if polynomial_mode == "fixed":
+            return m + polynomial_lambda * sq
+        if polynomial_mode != "relative":
+            raise ValueError(f"polynomial_mode must be one of {POLY_MODES}")
+        # relative: the square term is rescaled to lambda times the linear term's Frobenius
+        # norm. The ratio is a detached constant, as in polynomial_forward.
+        with torch.no_grad():
+            n_sq = sq.double().norm()
+            ratio = (m.double().norm() / n_sq) if n_sq > 0 else n_sq.new_zeros(())
+        return m + (polynomial_lambda * ratio).to(m.dtype) * sq
     if operator == "moment":
         if moment_gate is None or moment_gate.shape != (A.shape[0],):
             raise ValueError("moment requires rank-wise gate")
@@ -198,20 +212,56 @@ def moment_forward(x: torch.Tensor, A: torch.Tensor, B: torch.Tensor,
     return F.linear(F.linear(x, A) * gate, B) * scale
 
 
-def polynomial_forward(x: torch.Tensor, A: torch.Tensor, B: torch.Tensor,
-                       scale: float, lam: float) -> torch.Tensor:
-    """x -> (m + lam * m*m) x for m = scale * B A, exactly, in factored form.
+def polynomial_factors(A: torch.Tensor, B: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """(A2, B2) with (B A) * (B A) (elementwise) = B2 @ A2, a rank-r(r+1)/2 product.
 
-    M*M (elementwise) = sum over pairs i <= j of w_ij (b_i * b_j)(a_i * a_j)^T,
-    with w = 1 on the diagonal and 2 off it, so it is a rank-r(r+1)/2 LoRA.
+    M*M = sum over pairs i <= j of w_ij (b_i * b_j)(a_i * a_j)^T, with w = 1 on the
+    diagonal and 2 off it; w is folded into B2.
     """
     r = A.shape[0]
     iu = torch.triu_indices(r, r, device=A.device)
-    w = torch.where(iu[0] == iu[1], 1.0, 2.0).to(A.dtype)
-    A2 = A[iu[0]] * A[iu[1]]
-    B2 = B[:, iu[0]] * B[:, iu[1]] * w
+    w = torch.where(iu[0] == iu[1], 1.0, 2.0).to(device=A.device, dtype=A.dtype)
+    return A[iu[0]] * A[iu[1]], B[:, iu[0]] * B[:, iu[1]] * w
+
+
+@torch.no_grad()
+def low_rank_fro_norm(A: torch.Tensor, B: torch.Tensor) -> torch.Tensor:
+    """||B @ A||_F without forming B @ A: sqrt(tr((B^T B)(A A^T))), in float64."""
+    a, b = A.double(), B.double()
+    return ((b.T @ b) * (a @ a.T)).sum().clamp_min(0).sqrt()
+
+
+def polynomial_square_coef(A: torch.Tensor, B: torch.Tensor, scale: float, lam: float,
+                           mode: str = "fixed") -> torch.Tensor | float:
+    """Coefficient c with  lam-term = c * B2 @ A2  (see polynomial_factors).
+
+    fixed:    lam * (scale B A)^2 elementwise, so c = lam * scale^2.
+    relative: the square term is rescaled to lam * ||M||_F / ||M*M||_F times M*M, so its
+              norm is lam times the linear term's. c = lam * scale * ||BA|| / ||B2 A2||,
+              detached (a constant per step, no gradient through the ratio), and 0 while
+              M = 0 (B starts at zero, so the first steps equal additive LoRA in both modes).
+    """
+    if mode == "fixed":
+        return lam * scale * scale
+    if mode != "relative":
+        raise ValueError(f"polynomial mode must be one of {POLY_MODES}")
+    A2, B2 = polynomial_factors(A.detach(), B.detach())
+    n_sq = low_rank_fro_norm(A2, B2)
+    if n_sq <= 0:
+        return 0.0
+    return float(lam * scale * low_rank_fro_norm(A, B) / n_sq)
+
+
+def polynomial_forward(x: torch.Tensor, A: torch.Tensor, B: torch.Tensor,
+                       scale: float, lam: float, mode: str = "fixed") -> torch.Tensor:
+    """x -> (m + lam * m*m) x for m = scale * B A, exactly, in factored form.
+
+    M*M (elementwise) is a rank-r(r+1)/2 LoRA (polynomial_factors), so no weight-sized
+    tensor is built. ``mode="relative"`` rescales the square term (polynomial_square_coef).
+    """
+    A2, B2 = polynomial_factors(A, B)
     first = F.linear(F.linear(x, A), B) * scale
-    second = F.linear(F.linear(x, A2), B2) * (lam * scale * scale)
+    second = F.linear(F.linear(x, A2), B2) * polynomial_square_coef(A, B, scale, lam, mode)
     return first + second
 
 

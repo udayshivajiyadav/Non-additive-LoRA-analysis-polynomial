@@ -66,6 +66,14 @@ ARMS = {  # name: (operator, rank, group_size, top_k)
     'sparse_all': ('sparse', RANK, 2, RANK // 2),  # every group active: must equal add_r8
     # moment-gated r=8 (merged only), the spec's gate settings; compared with add_r8 merged
     'moment_r8': ('moment', RANK, 1, 1),
+    # polynomial r=8 (shared): the spec's fixed lambda 0.25, and the explanatory relative-lambda
+    # arm (square term rescaled to 0.25 x ||M||). Both compared with add_r8 in the same setting.
+    'poly_r8': ('polynomial', RANK, 1, 1),
+    'poly_rel_r8': ('polynomial', RANK, 1, 1),
+}
+# Settings beyond (operator, rank, group, top_k), per arm: passed to run_key and the job's env.
+ARM_SETTINGS = {
+    'poly_rel_r8': {'poly_mode': 'relative'},
 }
 TIERS = {
     # one anchored sparse run: GPU/driver check + teacher-adapter path + timings
@@ -95,6 +103,13 @@ TIERS = {
     # moment-gated r=8 in both merged settings; its primary comparison, additive r=8 merged,
     # comes from the `base` (or `merged`) tier. Pass the chosen rate with --lrs.
     'moment': dict(arms=['moment_r8'], methods=MERGED_METHODS, seeds=[41, 42]),
+    # polynomial: one vanilla run to check the square term's size (scripts/poly_report.py on
+    # its adapter) and the GPU path, then the shared settings against add_r8 from `base`, then
+    # the relative-lambda arm (vanilla only, explanatory). The base's picked rates apply
+    # (polynomial starts on the additive path: B = 0); pass them with --lrs per method.
+    'poly_diag': dict(arms=['poly_r8'], methods=['vanilla'], seeds=[41]),
+    'poly': dict(arms=['poly_r8'], methods=METHODS, seeds=[41, 42]),
+    'poly_rel': dict(arms=['poly_rel_r8'], methods=['vanilla'], seeds=[41, 42]),
     # for a ~4 A100-hour allotment; add_r8 comes from the team's shared baselines
     'lean': dict(arms=['add_r2', 'sparse_g2'], methods=METHODS, seeds=[41, 42]),
     'minimum': dict(arms=['add_r2', 'add_r8', 'sparse_g2'], methods=METHODS,
@@ -102,7 +117,8 @@ TIERS = {
     'target': dict(arms=['add_r2', 'add_r4', 'add_r8', 'sparse_g2', 'sparse_g2k2'],
                    methods=METHODS, seeds=[41, 42, 43]),
 }
-SCALED_SEED_TIERS = {'lean', 'minimum', 'target', 'ranks', 'merged', 'base', 'moment'}  # others keep their own seeds
+SCALED_SEED_TIERS = {'lean', 'minimum', 'target', 'ranks', 'merged', 'base', 'moment',
+                     'poly', 'poly_rel'}  # others keep their own seeds
 PLATFORMS = {  # speed: hours on this hardware per full-A100 hour (a guess until measured)
     'clsp': dict(template='slurm/run_operator.sbatch', speed=1.0, max_hours=None),
     # A100 MIG 2g.20gb slice: 2 of 7 compute units (our reading of the name), 20 GB, 4 h cap
@@ -183,6 +199,7 @@ def jobs_for(tier, datasets=('symbol_qa',), scale='mid', n_tasks=None, items_per
         k_eff = min(k, avail) if k else None
         for arm in chosen:
             operator, rank, group, top_k = ARMS[arm]
+            extra = ARM_SETTINGS.get(arm, {})
             for method in methods or spec['methods']:
                 for lr in lrs or spec.get('lrs') or [DEFAULT_LR]:
                     for seed in seed_list:
@@ -190,12 +207,16 @@ def jobs_for(tier, datasets=('symbol_qa',), scale='mid', n_tasks=None, items_per
                             dataset=dataset, method=method, operator=operator, rank=rank,
                             placement='all', group_size=group, top_k=top_k, lr=lr,
                             seed=seed, n_tasks=n, items_per_task=k_eff,
-                            model=MODEL_DIMS[model]['hf'], task_offset=offset))
+                            model=MODEL_DIMS[model]['hf'], task_offset=offset, **extra))
                         env = {'DATASET': dataset, 'METHOD': method, 'OPERATOR': operator,
                                'RANK': rank, 'N_TASKS': n, 'SEED': seed,
                                'LR': format(lr, 'g')}
                         if operator == 'sparse':
                             env.update(GROUP_SIZE=group, TOP_K=top_k)
+                        if 'poly_mode' in extra:
+                            env['POLY_MODE'] = extra['poly_mode']
+                        if 'poly_lambda' in extra:
+                            env['POLY_LAMBDA'] = format(extra['poly_lambda'], 'g')
                         if k_eff:
                             env['ITEMS_PER_TASK'] = k_eff
                         if model != DEFAULT_MODEL_KEY:
