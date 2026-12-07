@@ -46,7 +46,15 @@ mkdir -p logs "$(dirname "$VENV")" "$HF_HOME"
 } > "$VENV/activate_h2"
 source "$VENV/activate_h2"
 python -m pip install --quiet --upgrade pip
-python -m pip install --quiet -r requirements.lock.txt
+# The lock pins torch's CUDA 13 wheels (cuda-bindings 13.x, nvidia-*-cu13), which pip cannot
+# install here. Install the same torch version built for CUDA 12.6 (works on any driver >= 525),
+# then the rest of the lock without the CUDA/torch pins. Override with TORCH_INDEX=... (e.g.
+# https://download.pytorch.org/whl/cu128) if a job prints a CUDA/driver error.
+TORCH_VERSION="${TORCH_VERSION:-2.11.0}"
+TORCH_INDEX="${TORCH_INDEX:-https://download.pytorch.org/whl/cu126}"
+python -m pip install --quiet "torch==${TORCH_VERSION}" --index-url "$TORCH_INDEX"
+grep -viE '^(cuda-|nvidia-|torch==|triton==)' requirements.lock.txt > "$VENV/requirements.h2.txt"
+python -m pip install --quiet -r "$VENV/requirements.h2.txt" "torch==${TORCH_VERSION}"
 bash scripts/bootstrap_upstream.sh
 python - <<PY
 import os, torch, transformers, peft
