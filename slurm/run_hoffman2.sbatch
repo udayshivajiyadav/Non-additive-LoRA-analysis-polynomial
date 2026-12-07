@@ -8,6 +8,8 @@
 # `export SBATCH_ACCOUNT=pi_<PI user name>` before submitting.
 #
 # One-time setup on the login node: bash scripts/hoffman2_setup.sh
+# The job re-runs itself inside the Apptainer image that setup pulled (scripts/h2.sh): the
+# node's CentOS 7 cannot run the team's torch 2.11 stack natively.
 #
 # Submit through the planner (it sets --time from its estimate):
 #   python scripts/make_grid.py --tier poly_diag --scale tiny --platform hoffman2 --model qwen3-1.7b --submit
@@ -25,17 +27,11 @@
 #SBATCH --output=logs/%x-%j.out
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"
-
-# Activate the environment: ENV_ACTIVATE is a full command; otherwise the setup script's venv.
-set +u
-type module >/dev/null 2>&1 || source /etc/profile.d/lmod.sh 2>/dev/null || true
-if [[ -n "${ENV_ACTIVATE:-}" ]]; then
-  eval "${ENV_ACTIVATE}"
-else
-  # hoffman2_setup.sh writes this: the python module the venv was built with, then the venv
-  source "${VENV:-$HOME/venvs/composecl}/activate_h2"
+if [[ -z "${APPTAINER_CONTAINER:-}${SINGULARITY_CONTAINER:-}" ]]; then
+  exec bash scripts/h2.sh bash slurm/run_hoffman2.sbatch "$@"   # this file again, in the container
 fi
-set -u
+
+# The venv is already active (scripts/h2.sh).
 
 export TOKENIZERS_PARALLELISM=false
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
