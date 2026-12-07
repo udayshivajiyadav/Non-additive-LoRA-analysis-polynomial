@@ -9,6 +9,7 @@
 # that scripts/hoffman2_setup.sh pulled, with a venv on top. The GPU is passed through (--nv).
 set -euo pipefail
 SIF="${SIF:-$HOME/containers/pytorch-2.11.0-cuda12.6.sif}"
+[[ -e "$SIF" ]] || [[ ! -d "${SIF%.sif}" ]] || SIF="${SIF%.sif}"   # sandbox directory (no mksquashfs)
 VENV="${VENV:-$HOME/venvs/composecl-h2}"
 export HF_HOME="${HF_HOME:-$HOME/hf_cache}"
 if [[ -n "${APPTAINER_CONTAINER:-}${SINGULARITY_CONTAINER:-}" ]]; then  # already inside
@@ -19,7 +20,7 @@ type module >/dev/null 2>&1 || source /etc/profile.d/modules.sh 2>/dev/null || s
 command -v apptainer >/dev/null || module load apptainer 2>/dev/null || true
 APPTAINER="$(command -v apptainer || command -v singularity || true)"
 [[ -n "$APPTAINER" ]] || { echo "apptainer not found: try 'module avail apptainer'" >&2; exit 1; }
-[[ -f "$SIF" ]] || { echo "$SIF missing: run bash scripts/hoffman2_setup.sh first" >&2; exit 1; }
+[[ -e "$SIF" ]] || { echo "$SIF missing: run bash scripts/hoffman2_setup.sh first" >&2; exit 1; }
 binds=()
 for d in /u/scratch /work "${SCRATCH:-}"; do [[ -n "$d" && -d "$d" ]] && binds+=(--bind "$d"); done
 nv=()

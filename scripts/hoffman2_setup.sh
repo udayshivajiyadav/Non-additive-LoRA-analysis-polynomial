@@ -15,7 +15,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 MODEL="${MODEL:-Qwen/Qwen3-1.7B-Base}"
 IMAGE="${IMAGE:-docker://pytorch/pytorch:2.11.0-cuda12.6-cudnn9-runtime}"
-export SIF="${SIF:-$HOME/containers/pytorch-2.11.0-cuda12.6.sif}"
+SIF="${SIF:-$HOME/containers/pytorch-2.11.0-cuda12.6.sif}"
+[[ -e "$SIF" ]] || [[ ! -d "${SIF%.sif}" ]] || SIF="${SIF%.sif}"   # an earlier sandbox build
 export VENV="${VENV:-$HOME/venvs/composecl-h2}"
 export HF_HOME="${HF_HOME:-$HOME/hf_cache}"
 mkdir -p logs "$(dirname "$SIF")" "$(dirname "$VENV")" "$HF_HOME"
@@ -25,14 +26,23 @@ command -v apptainer >/dev/null || module load apptainer 2>/dev/null || true
 APPTAINER="$(command -v apptainer || command -v singularity || true)"
 [[ -n "$APPTAINER" ]] || { echo "apptainer not found: run 'module avail apptainer' and load it" >&2; exit 1; }
 
-if [[ ! -f "$SIF" ]]; then
+if [[ ! -e "$SIF" ]]; then
   # build in scratch: the layer cache is large and temporary
   export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-${SCRATCH:-$HOME}/.apptainer-cache}"
   export APPTAINER_TMPDIR="${APPTAINER_TMPDIR:-${SCRATCH:-/tmp}}"
-  echo "pulling $IMAGE -> $SIF (several minutes)"
-  "$APPTAINER" pull "$SIF" "$IMAGE"
+  mkdir -p "$APPTAINER_CACHEDIR" "$APPTAINER_TMPDIR"
+  if command -v mksquashfs >/dev/null; then
+    echo "pulling $IMAGE -> $SIF (several minutes)"
+    "$APPTAINER" pull "$SIF" "$IMAGE"
+  else
+    # No mksquashfs here (Hoffman2's login node): unpack the image as a plain directory
+    # ("sandbox") instead of a .sif file. Same contents, ~10 GB of files instead of 4 GB.
+    SIF="${SIF%.sif}"
+    echo "mksquashfs not found: unpacking $IMAGE into the directory $SIF (10-20 min)"
+    "$APPTAINER" build --fix-perms --sandbox "$SIF" "$IMAGE"
+  fi
 fi
-
+export SIF
 grep -viE '^(cuda-|nvidia-|torch==|triton==)' requirements.lock.txt > logs/requirements.h2.txt
 "$APPTAINER" exec "$SIF" bash -c '
   set -e
