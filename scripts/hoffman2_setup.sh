@@ -23,6 +23,8 @@ mkdir -p logs "$(dirname "$SIF")" "$(dirname "$VENV")" "$HF_HOME"
 
 type module >/dev/null 2>&1 || source /etc/profile.d/modules.sh 2>/dev/null || source /etc/profile.d/lmod.sh 2>/dev/null || true
 command -v apptainer >/dev/null || module load apptainer 2>/dev/null || true
+# a module that "is loaded" but whose PATH entry was dropped (e.g. by a venv deactivate): reload it
+command -v apptainer >/dev/null || { module unload apptainer 2>/dev/null; module load apptainer 2>/dev/null; } || true
 APPTAINER="$(command -v apptainer || command -v singularity || true)"
 [[ -n "$APPTAINER" ]] || { echo "apptainer not found: run 'module avail apptainer' and load it" >&2; exit 1; }
 
