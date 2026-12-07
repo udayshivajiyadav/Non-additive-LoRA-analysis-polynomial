@@ -15,13 +15,27 @@ VENV="${VENV:-$HOME/venvs/composecl}"
 export HF_HOME="${HF_HOME:-$HOME/hf_cache}"
 
 type module >/dev/null 2>&1 || source /etc/profile.d/lmod.sh 2>/dev/null || true
+py_ok() { python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; }
+# Hoffman2's python modules stop at 3.9, so the usual source is a conda env (activate it first):
+#   module load anaconda3 && conda create -y -n py311 python=3.11 && conda activate py311
+# A python3 already on PATH that is 3.11+ is used as is, with no module.
 loaded=""
-for m in ${PY_MODULE:-} python/3.11.9 python/3.11; do
-  if module load "$m" 2>/dev/null; then loaded="$m"; break; fi
-done
-python3 - <<'PY' || { echo "Need Python 3.11+. Run 'module spider python' and rerun with PY_MODULE=<name>." >&2; exit 1; }
-import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)
-PY
+if ! py_ok; then
+  for m in ${PY_MODULE:-} python/3.11.9 python/3.11; do
+    if module load "$m" 2>/dev/null && py_ok; then loaded="$m"; break; fi
+  done
+fi
+if ! py_ok; then
+  cat >&2 <<'MSG'
+Need Python 3.11+ (python3 here is too old and no 3.11 module was found). Make one with conda:
+  module load anaconda3
+  conda create -y -n py311 python=3.11
+  conda activate py311
+then rerun: bash scripts/hoffman2_setup.sh
+MSG
+  exit 1
+fi
+echo "using $(command -v python3) ($(python3 --version 2>&1))${loaded:+ from module $loaded}"
 mkdir -p logs "$(dirname "$VENV")" "$HF_HOME"
 [[ -d "$VENV" ]] || python3 -m venv "$VENV"
 {
