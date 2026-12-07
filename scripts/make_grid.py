@@ -123,6 +123,8 @@ PLATFORMS = {  # speed: hours on this hardware per full-A100 hour (a guess until
     'clsp': dict(template='slurm/run_operator.sbatch', speed=1.0, max_hours=None),
     # A100 MIG 2g.20gb slice: 2 of 7 compute units (our reading of the name), 20 GB, 4 h cap
     'skipjack': dict(template='slurm/run_skipjack.sbatch', speed=3.5, max_hours=4),
+    # UCLA Hoffman2 (Slurm), one full A100 per job (-C A100); campus jobs run up to 24 h
+    'hoffman2': dict(template='slurm/run_hoffman2.sbatch', speed=1.0, max_hours=24),
 }
 
 
@@ -279,7 +281,8 @@ def main():
                    help='your A100-hour allotment; warns if estimate x1.5 exceeds it')
     p.add_argument('--platform', choices=PLATFORMS, default='clsp',
                    help='clsp: full A100s on the CLSP grid. skipjack: class partition, A100 MIG '
-                        '2g.20gb slices (20 GB, ~3.5x slower, jobs capped at 4 h)')
+                        '2g.20gb slices (20 GB, ~3.5x slower, jobs capped at 4 h). hoffman2: UCLA '
+                        'Hoffman2, one full A100 per job (24 h cap)')
     p.add_argument('--model', choices=MODEL_DIMS, default=DEFAULT_MODEL_KEY,
                    help='base model. Smaller models cost less and fit 20 GB more easily; the paper '
                         'and the Real-QA stream are for qwen3-4b (see README)')

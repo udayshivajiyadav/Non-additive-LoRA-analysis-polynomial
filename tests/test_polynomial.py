@@ -172,3 +172,9 @@ def test_poly_report_on_a_fake_adapter(tmp_path):
 def test_methods_filter_splits_a_tier():
     vanilla = jobs_for('poly', datasets=list(DATASET_ITEMS), scale='tiny', methods=['vanilla'])
     assert len(vanilla) == 6 and {j['method'] for j in vanilla} == {'vanilla'}
+
+
+def test_hoffman2_platform_uses_its_own_template_and_full_a100_speed():
+    [job] = jobs_for('poly_diag', scale='tiny', platform='hoffman2')
+    assert job['template'] == 'slurm/run_hoffman2.sbatch'
+    assert job['hours_here'] == job['est'] and job['fits']
