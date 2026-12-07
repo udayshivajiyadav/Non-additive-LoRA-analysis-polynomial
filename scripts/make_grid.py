@@ -286,12 +286,15 @@ def main():
     p.add_argument('--arms', nargs='+', choices=list(ARMS), default=None,
                    help='run only these arms of the tier, to split a tier between people '
                         '(run paths and settings are identical, so results combine)')
+    p.add_argument('--methods', nargs='+', default=None,
+                   help="run only these of the tier's training methods (e.g. vanilla), so methods "
+                        'with different picked learning rates can be queued separately')
     p.add_argument('--submit', action='store_true', help='actually call sbatch')
     a = p.parse_args()
 
     datasets = list(DATASET_ITEMS) if 'all' in a.datasets else a.datasets
     jobs = jobs_for(a.tier, datasets, a.scale, a.n_tasks, a.items_per_task, a.lrs, a.seeds,
-                    platform=a.platform, model=a.model, arms=a.arms)
+                    methods=a.methods, platform=a.platform, model=a.model, arms=a.arms)
     if a.skip_done:
         jobs = [j for j in jobs if not is_done(j, a.output_root)]
     for job in jobs:

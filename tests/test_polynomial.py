@@ -167,3 +167,8 @@ def test_poly_report_on_a_fake_adapter(tmp_path):
     assert rep['realized_rank']['max'] <= 4  # its extra directions fall below the tolerance
     [rel] = main([str(run), '--mode', 'relative', '--no-rank'])
     assert rel['square_over_linear']['median'] == pytest.approx(0.25)
+
+
+def test_methods_filter_splits_a_tier():
+    vanilla = jobs_for('poly', datasets=list(DATASET_ITEMS), scale='tiny', methods=['vanilla'])
+    assert len(vanilla) == 6 and {j['method'] for j in vanilla} == {'vanilla'}
