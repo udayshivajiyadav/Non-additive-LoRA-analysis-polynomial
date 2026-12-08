@@ -10,6 +10,12 @@
 #   native:    a plain venv (torch 2.11 for CUDA 12.6 from PyTorch's index), for nodes with a
 #              new enough OS (glibc >= 2.28) where Apptainer cannot run (user namespaces off).
 set -euo pipefail
+# Login nodes cap memory and threads per user; OpenBLAS sizes its buffers by core count and
+# fails there ("Memory allocation still failed"). One thread outside Slurm jobs.
+if [[ -z "${SLURM_JOB_ID:-}" ]]; then
+  export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" \
+         MKL_NUM_THREADS="${MKL_NUM_THREADS:-1}"
+fi
 if [[ -n "${H2_ACTIVE:-}" ]]; then exec "$@"; fi      # already in the environment
 export H2_ACTIVE=1
 export HF_HOME="${HF_HOME:-$HOME/hf_cache}"

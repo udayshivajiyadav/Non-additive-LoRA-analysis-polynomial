@@ -23,6 +23,12 @@ export VENV="${VENV:-$HOME/venvs/composecl-h2}"
 VENV_NATIVE="${VENV_NATIVE:-$HOME/venvs/composecl-native}"
 export HF_HOME="${HF_HOME:-$HOME/hf_cache}"
 MODE="${H2_MODE:-auto}"
+# Login nodes cap memory and threads per user; OpenBLAS sizes its buffers by core count and
+# fails there ("Memory allocation still failed"). One thread outside Slurm jobs.
+if [[ -z "${SLURM_JOB_ID:-}" ]]; then
+  export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" \
+         MKL_NUM_THREADS="${MKL_NUM_THREADS:-1}"
+fi
 mkdir -p logs "$(dirname "$SIF")" "$(dirname "$VENV")" "$HF_HOME"
 grep -viE '^(cuda-|nvidia-|torch==|triton==)' requirements.lock.txt > logs/requirements.h2.txt
 echo "torch==2.11.0" > logs/torch-constraint.txt
