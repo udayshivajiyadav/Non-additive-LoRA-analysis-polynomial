@@ -8,8 +8,7 @@
 # `export SBATCH_ACCOUNT=pi_<PI user name>` before submitting.
 #
 # One-time setup on the login node: bash scripts/hoffman2_setup.sh
-# The job re-runs itself inside the Apptainer image that setup pulled (scripts/h2.sh): the
-# node's CentOS 7 cannot run the team's torch 2.11 stack natively.
+# The job re-runs itself inside the environment setup made (scripts/h2.sh).
 #
 # Submit through the planner (it sets --time from its estimate):
 #   python scripts/make_grid.py --tier poly_diag --scale tiny --platform hoffman2 --model qwen3-1.7b --submit
@@ -27,11 +26,11 @@
 #SBATCH --output=logs/%x-%j.out
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"
-if [[ -z "${APPTAINER_CONTAINER:-}${SINGULARITY_CONTAINER:-}" ]]; then
-  exec bash scripts/h2.sh bash slurm/run_hoffman2.sbatch "$@"   # this file again, in the container
+if [[ -z "${H2_ACTIVE:-}" ]]; then
+  exec bash scripts/h2.sh bash slurm/run_hoffman2.sbatch "$@"   # this file again, in the environment
 fi
 
-# The venv is already active (scripts/h2.sh).
+# The environment is active (scripts/h2.sh: container or native venv).
 
 export TOKENIZERS_PARALLELISM=false
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
