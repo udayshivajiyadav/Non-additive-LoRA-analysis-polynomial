@@ -62,10 +62,15 @@ if [[ "$MODE" == container ]]; then
   export SIF
   "$APPTAINER" exec "$SIF" bash -c '
     set -e
-    [[ -x "$VENV/bin/python" ]] || python -m venv --system-site-packages "$VENV"
+    # The image has no ensurepip, so the venv is made without pip; it uses the image'"'"'s pip
+    # (system site-packages), or get-pip.py if that is missing. Safe over a half-made venv.
+    [[ -f "$VENV/bin/activate" ]] || python -m venv --clear --without-pip --system-site-packages "$VENV"
     source "$VENV/bin/activate"
     export TMPDIR=/tmp PIP_CACHE_DIR="$HOME/.cache/pip-h2"
-    python -m pip install --quiet --upgrade pip
+    if ! python -m pip --version >/dev/null 2>&1; then
+      python -c "import urllib.request; urllib.request.urlretrieve(\"https://bootstrap.pypa.io/get-pip.py\", \"/tmp/get-pip.py\")"
+      python /tmp/get-pip.py --quiet
+    fi
     python -m pip install --quiet -r logs/requirements.h2.txt -c logs/torch-constraint.txt
   '
 else
