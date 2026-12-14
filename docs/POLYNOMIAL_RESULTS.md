@@ -52,6 +52,22 @@ Run on Dec 14 on an RTX 4060 (8 GB) under Windows, with the same code, settings 
 | LLM-QA | vanilla | 41 | 26.67 | 20.00 | -6.67 | poly keeps task 4 only; additive keeps task 4 plus 1/6 of tasks 2 and 3 |
 | Real-QA | vanilla | 41 | running | running | | |
 
+### Informal check: 4060 additive vs Sathvik's A100 additive (r = 8, 5e-4, final retention %)
+
+A100 numbers are from `runs/sparse/tiny/*/*/additive/r8_all_qwen3-1.7b-base_T5_n6` on team main. The polynomial comparison above does not depend on this table; it only shows how far the second machine drifts from the team's.
+
+| Dataset | Method | Seed | A100 (Sathvik) | RTX 4060 | Hoffman2 A100 |
+|---|---|---|---|---|---|
+| Symbol-QA | vanilla | 41 | 20.0 | - | 20.0 |
+| Symbol-QA | vanilla | 42 | 20.0 | - | - |
+| LLM-QA | vanilla | 41 | 20.0 | 26.67 | - |
+| LLM-QA | vanilla | 42 | 20.0 | - | - |
+| Real-QA | vanilla | 41 | 66.67 | - | - |
+| Real-QA | vanilla | 42 | 60.0 | - | - |
+| Symbol-QA | anchored | 41 / 42 | 23.3 / 20.0 | - | - |
+| LLM-QA | anchored | 41 / 42 | 33.3 / 26.7 | - | - |
+| Real-QA | anchored | 41 / 42 | 40.0 / 50.0 | - | - |
+
 ## Per-run results so far (Hoffman2)
 
 | Dataset | Method | Operator | Seed | Final % | Immediate % | Forgetting % | Peak train GPU (MB) |
