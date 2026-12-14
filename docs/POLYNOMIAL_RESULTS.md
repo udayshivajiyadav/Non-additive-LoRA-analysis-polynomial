@@ -1,39 +1,39 @@
 # Polynomial update: results
 
-Status Dec 14: 2 of 24 report runs done (Symbol-QA, vanilla, seed 41, both arms); the other 22 were queued on Hoffman2 and had not started at submission. Rows marked *pending* fill in from `scripts/results_table.py runs/polynomial/tiny` when they run.
+Status Dec 14: 2 of 24 report runs done (Symbol-QA, vanilla, seed 41, both arms); the other 22 were queued on Hoffman2 and had not started at submission. Tables below hold only the finished runs.
 
 Operator: `W + M + lambda (M ⊙ M)`, `M = rho B A`, `rho = alpha / r = 2`, lambda = 0.25 fixed, r = 8 (8.72M trainable parameters, the same as additive r = 8). Shared LoRA. Qwen3-1.7B-Base, tiny scale (5 tasks x 6 items), 5e-4 for both arms and both methods.
 
 ## Rows for docs/RESULTS.md
 
-These use the team's column layout. Polynomial is compared with **its own additive r = 8 control on Hoffman2**, not with the team's base, because the parity check failed (see runs/polynomial/README.md). It sits in its own result set, like moment-gated's anchored runs.
+These use the team's column layout and hold **only the runs that finished** (Symbol-QA, vanilla, seed 41, both arms). "not run" means the cell was queued on Hoffman2 and did not run before submission. Polynomial is compared with **its own additive r = 8 control on Hoffman2**, not with the team's base, because the parity check failed (see runs/polynomial/README.md). With one seed and one dataset there is no 95% CI, W/T/L or seed gap.
 
-### Section 3.1, shared allocation (tiny)
+### Section 3.1, shared allocation (tiny, Symbol-QA, seed 41 only)
 
 | Arm | Active rank | Vanilla % | Difference, pp | Anchored % | Difference, pp |
 |---|---|---|---|---|---|
-| Additive r = 8, Hoffman2 control (5e-4) | 8 | *pending* (Symbol-QA s41: 20.0) | reference | *pending* | reference |
-| Polynomial r = 8, lambda = 0.25 (5e-4) | up to 44 | *pending* (Symbol-QA s41: 10.0) | *pending* (Symbol-QA s41: -10.0) | *pending* | *pending* |
+| Additive r = 8, Hoffman2 control (5e-4) | 8 | 20.0 | reference | not run | reference |
+| Polynomial r = 8, lambda = 0.25 (5e-4) | up to 44 (not measured) | 10.0 | -10.0 | not run | not run |
 
 ### Table 1 row (tiny), Polynomial
 
 | Arm | Stored / active rank | Trainable params | Vanilla: final retention (%) | Delta vs base, pp [95% CI] | W/T/L pairs | Anchored: final retention (%) | Delta vs base, pp [95% CI] | W/T/L pairs |
 |---|---|---|---|---|---|---|---|---|
-| Polynomial (vs its Hoffman2 control) | 8 / 8 | 8.72M | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* |
+| Polynomial (vs its Hoffman2 control; Symbol-QA s41 only) | 8 / up to 44 | 8.72M | 10.0 | -10.0 [n/a, 1 cell] | 0/0/1 | not run | not run | not run |
 
 ### Table 2 row (tiny), secondary metrics
 
 | Arm | Vanilla: forgetting (%) | immediate acquisition (%) | peak train GPU (GiB) | LR | seed gap (pp) | Anchored: forgetting (%) | immediate acquisition (%) | peak train GPU (GiB) | LR | seed gap (pp) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Additive r = 8, Hoffman2 control | *pending* (Sym s41: 75.0) | *pending* (Sym s41: 80.0) | *pending* | 5e-4 | *pending* | *pending* | *pending* | *pending* | 5e-4 | *pending* |
-| Polynomial | *pending* (Sym s41: 83.3) | *pending* (Sym s41: 76.7) | 4.5 (Sym s41) | 5e-4 | *pending* | *pending* | *pending* | *pending* | 5e-4 | *pending* |
+| Additive r = 8, Hoffman2 control | 75.0 | 80.0 | - | 5e-4 | n/a (1 seed) | not run | not run | not run | 5e-4 | not run |
+| Polynomial | 83.3 | 76.7 | 4.5 | 5e-4 | n/a (1 seed) | not run | not run | not run | 5e-4 | not run |
 
-### Table 3 row (tiny), final retention per dataset (mean of 2 seeds)
+### Table 3 row (tiny), final retention per dataset (seed 41 only)
 
 | Arm | Vanilla: Symbol-QA | LLM-QA | Real-QA | Anchored: Symbol-QA | LLM-QA | Real-QA |
 |---|---|---|---|---|---|---|
-| Additive r = 8, Hoffman2 control | *pending* (s41: 20.0) | *pending* | *pending* | *pending* | *pending* | *pending* |
-| Polynomial | *pending* (s41: 10.0) | *pending* | *pending* | *pending* | *pending* | *pending* |
+| Additive r = 8, Hoffman2 control | 20.0 | not run | not run | not run | not run | not run |
+| Polynomial | 10.0 | not run | not run | not run | not run | not run |
 
 ### Summary point (for section 1)
 
