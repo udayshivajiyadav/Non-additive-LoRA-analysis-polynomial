@@ -143,7 +143,7 @@ def paired_difference(arm_cells, base_cells, boot=BOOT, seed=0):
 
 
 def mean_of(cs, key):
-    vals = [c[key] for c in cs if c is not None]
+    vals = [c[key] for c in cs if c is not None and c.get(key) is not None]
     return float(np.mean(vals)) if vals else None
 
 
