@@ -45,12 +45,16 @@ The 22 queued report runs above; the square-term measurement and realized rank (
 
 ## Local RTX 4060 runs (second machine, own additive control)
 
-Run on Dec 14 on an RTX 4060 (8 GB) under Windows, with the same code, settings and 5e-4 rate. These are compared only with the additive control from the same machine. LLM-QA trains in about 37 s per run.
+Run on Dec 14 on an RTX 4060 (8 GB) under Windows, with the same code, settings and 5e-4 rate. These are compared only with the additive control from the same machine. Each run, training plus evaluation of every task, takes a few minutes.
 
-| Dataset | Method | Seed | Additive r = 8 % | Polynomial % | Difference, pp | Notes |
-|---|---|---|---|---|---|---|
-| LLM-QA | vanilla | 41 | 26.67 | 20.00 | -6.67 | poly keeps task 4 only; additive keeps task 4 plus 1/6 of tasks 2 and 3 |
-| Real-QA | vanilla | 41 | running | running | | |
+| Dataset | Method | Seed | Additive final / immediate / forgetting % | Polynomial final / immediate / forgetting % | Final difference, pp |
+|---|---|---|---|---|---|
+| Symbol-QA | vanilla | 41 | 20.0 / 60.0 / 50.0 | 20.0 / 66.7 / 58.3 | 0.0 |
+| LLM-QA | vanilla | 41 | 26.7 / 93.3 / 83.3 | 20.0 / 90.0 / 87.5 | -6.7 |
+| Real-QA | vanilla | 41 | 56.7 / 100.0 / 54.2 | 53.3 / 100.0 / 58.3 | -3.3 |
+| mean | vanilla | 41 | 34.4 | 31.1 | -3.3 |
+
+Seed 42 and anchored (`si_sd_replay`) runs were in progress at the time of writing.
 
 ### Informal check: 4060 additive vs Sathvik's A100 additive (r = 8, 5e-4, final retention %)
 
