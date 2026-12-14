@@ -244,3 +244,11 @@ results/*.csv
 runs/sparse/**/*.safetensors
 runs/sparse/**/*.pt
 runs/sparse/**/*.bin
+
+# ...and the polynomial results (runs/polynomial/README.md), small json only
+!runs/polynomial/
+!runs/polynomial/**/checkpoints/
+runs/polynomial/**/*.safetensors
+runs/polynomial/**/*.pt
+runs/polynomial/**/*.bin
+runs/polynomial/**/tokenizer*
