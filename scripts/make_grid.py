@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import shlex
 import subprocess
 import sys
@@ -240,9 +241,10 @@ def jobs_for(tier, datasets=('symbol_qa',), scale='mid', n_tasks=None, items_per
     return jobs
 
 
-def sbatch_command(job):
+def sbatch_command(job, account=None):
     export = 'ALL,' + ','.join(f'{k}={v}' for k, v in job['env'].items())
-    return ['sbatch', '-J', job['name'], f"--time={job['time']}",
+    acct = ['-A', account] if account else []
+    return ['sbatch', '-J', job['name'], *acct, f"--time={job['time']}",
             f'--export={export}', job['template']]
 
 
@@ -292,6 +294,9 @@ def main():
     p.add_argument('--methods', nargs='+', default=None,
                    help="run only these of the tier's training methods (e.g. vanilla), so methods "
                         'with different picked learning rates can be queued separately')
+    p.add_argument('--account', default=os.environ.get('SBATCH_ACCOUNT'),
+                   help='Slurm account (sbatch -A), needed where a user has several, e.g. '
+                        'Hoffman2 pi_<PI>; default $SBATCH_ACCOUNT')
     p.add_argument('--submit', action='store_true', help='actually call sbatch')
     a = p.parse_args()
 
@@ -303,7 +308,7 @@ def main():
     for job in jobs:
         here = '' if a.platform == 'clsp' else f", ~{job['hours_here']:.1f} h on a {a.platform} slice"
         print(f"# {job['name']}: ~{job['est']:.2f} A100-h{here} (limit {job['time']})")
-        print(shlex.join(sbatch_command(job)))
+        print(shlex.join(sbatch_command(job, a.account)))
     too_long = [j['name'] for j in jobs if not j['fits']]
     if too_long:
         print(f'\nWARNING: {len(too_long)} job(s) are estimated to exceed the {a.platform} time cap '
@@ -322,7 +327,7 @@ def main():
         prebuild_subsets(jobs)
         (ROOT / 'logs').mkdir(exist_ok=True)
         for job in jobs:
-            subprocess.run(sbatch_command(job), check=True, cwd=ROOT)
+            subprocess.run(sbatch_command(job, a.account), check=True, cwd=ROOT)
     else:
         print('(print only; add --submit to queue them)')
 
