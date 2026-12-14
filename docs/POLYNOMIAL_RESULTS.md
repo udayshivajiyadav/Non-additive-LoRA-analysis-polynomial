@@ -1,6 +1,6 @@
 # Polynomial update: results
 
-Status Dec 14: 2 of 24 report runs done (Symbol-QA, vanilla, seed 41, both arms); 22 queued on Hoffman2. Rows marked *pending* fill in from `scripts/results_table.py runs/polynomial/tiny`.
+Status Dec 14: 2 of 24 report runs done (Symbol-QA, vanilla, seed 41, both arms); the other 22 were queued on Hoffman2 and had not started at submission. Rows marked *pending* fill in from `scripts/results_table.py runs/polynomial/tiny` when they run.
 
 Operator: `W + M + lambda (M ⊙ M)`, `M = rho B A`, `rho = alpha / r = 2`, lambda = 0.25 fixed, r = 8 (8.72M trainable parameters, the same as additive r = 8). Shared LoRA. Qwen3-1.7B-Base, tiny scale (5 tasks x 6 items), 5e-4 for both arms and both methods.
 
@@ -35,13 +35,13 @@ These use the team's column layout. Polynomial is compared with **its own additi
 | Additive r = 8, Hoffman2 control | *pending* (s41: 20.0) | *pending* | *pending* | *pending* | *pending* | *pending* |
 | Polynomial | *pending* (s41: 10.0) | *pending* | *pending* | *pending* | *pending* | *pending* |
 
-### Summary point (draft, for section 1)
+### Summary point (for section 1)
 
-**Polynomial (`W + M + 0.25 (M ⊙ M)`, shared LoRA, 5e-4, compared with its own additive r = 8 control on Hoffman2).** *Pending the full grid.* First cell (Symbol-QA, vanilla, seed 41): 10.0 against 20.0 final retention, with lower acquisition (76.7 against 80.0) and higher forgetting (83.3 against 75.0); one cell of 6 questions per task cannot separate the arms. Its update can reach rank r(r+3)/2 = 44 from the same 8.72M parameters, but the square term's gradient is 2 lambda M times the additive one and M starts at zero, so whether the nonlinearity is active at all is measured directly (`poly_report.py`: the norm of lambda M*M against M, and the realized rank). Run at the base's rate on purpose: an underperforming polynomial at 5e-4 is the result, not a tuning problem.
+**Polynomial (`W + M + 0.25 (M ⊙ M)`, shared LoRA, 5e-4, compared with its own additive r = 8 control on Hoffman2).** One cell finished (Symbol-QA, vanilla, seed 41): 10.0 against 20.0 final retention, with acquisition 76.7 against 80.0 and forgetting 83.3 against 75.0. Both arms forget tasks 0 to 3 completely; the whole gap is the last task, 3 of 6 questions against 6 of 6. Symbol-QA under vanilla training cannot separate operators (every arm that keeps only the last task reads 20.0, section 3.1), and the parity rerun of an identical additive configuration changed 91 of 150 answers, so a 3-question gap is within run-to-run noise. Read as a tie or a slight deficit, not a benefit. This is the expected behaviour: B starts at zero and the square term's gradient is 2 lambda M times the additive one, so with about 10 steps per task M stays small and the lambda M*M term (which could lift the update to rank 44 from the same 8.72M parameters) is effectively inactive. The rate was held at the base's 5e-4 on purpose; an underperforming polynomial there is the result. The other 22 report runs (LLM-QA, Real-QA, seed 42, and every anchored run, both arms) were queued and had not run at submission.
 
 ### Not run
 
-Polynomial merged (`merge`, `si_sd_replay_merge`), mid scale, the relative-lambda arm (`--poly-mode relative`), and a lambda sweep.
+The 22 queued report runs above; the square-term measurement and realized rank (`scripts/poly_report.py`); polynomial merged (`merge`, `si_sd_replay_merge`); mid scale; the relative-lambda arm (`--poly-mode relative`); a lambda sweep.
 
 ## Per-run results so far
 

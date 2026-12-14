@@ -11,7 +11,7 @@ runs/polynomial/
 
 | Folder | Runs | What they are |
 |---|---|---|
-| tiny | 12 + 12 (planned) | report runs (tasks 0 to 4), 3 datasets x 2 seeds, `vanilla` and `si_sd_replay`, all at 5e-4: polynomial r = 8 (lambda = 0.25, fixed) and additive r = 8 on the same hardware. **Done so far: Symbol-QA vanilla seed 41, both arms (Dec 10). The other 22 are queued (Dec 14).** |
+| tiny | 12 + 12 (planned) | report runs (tasks 0 to 4), 3 datasets x 2 seeds, `vanilla` and `si_sd_replay`, all at 5e-4: polynomial r = 8 (lambda = 0.25, fixed) and additive r = 8 on the same hardware. **Done so far: Symbol-QA vanilla seed 41, both arms (Dec 10). The other 22 were queued on Dec 14 and had not run at submission.** |
 | parity | 1 | additive r = 8 Symbol-QA vanilla seed 41 against the team's cell: same summary metrics (final 20.0, immediate 80.0, forgetting 75.0) but a different accuracy matrix (largest cell difference 0.17) and 91 of 150 generated answers different. Parity **failed**, so these runs do not share the team's tables; polynomial is compared only with its own Hoffman2 control. |
 
 ## Hardware
