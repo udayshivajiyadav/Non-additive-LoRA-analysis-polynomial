@@ -43,7 +43,16 @@ These use the team's column layout and hold **only the runs that finished** (Sym
 
 The 22 queued report runs above; the square-term measurement and realized rank (`scripts/poly_report.py`); polynomial merged (`merge`, `si_sd_replay_merge`); mid scale; the relative-lambda arm (`--poly-mode relative`); a lambda sweep.
 
-## Per-run results so far
+## Local RTX 4060 runs (second machine, own additive control)
+
+Run on Dec 14 on an RTX 4060 (8 GB) under Windows, with the same code, settings and 5e-4 rate. These are compared only with the additive control from the same machine. LLM-QA trains in about 37 s per run.
+
+| Dataset | Method | Seed | Additive r = 8 % | Polynomial % | Difference, pp | Notes |
+|---|---|---|---|---|---|---|
+| LLM-QA | vanilla | 41 | 26.67 | 20.00 | -6.67 | poly keeps task 4 only; additive keeps task 4 plus 1/6 of tasks 2 and 3 |
+| Real-QA | vanilla | 41 | running | running | | |
+
+## Per-run results so far (Hoffman2)
 
 | Dataset | Method | Operator | Seed | Final % | Immediate % | Forgetting % | Peak train GPU (MB) |
 |---|---|---|---|---|---|---|---|
